@@ -283,7 +283,7 @@ input[type="checkbox"] { accent-color: #0F7B6C !important; }
   background: color-mix(in srgb, var(--hue) 14%, var(--surface)); color: var(--hue);
 }
 .keyrow { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:var(--muted); margin-top:12px; align-items:center; }
-.note { color:var(--muted); font-size:14px; max-width:80ch; margin:14px 0 0; }
+.note { color:var(--muted); font-size:14px; max-width:none; width:100%; margin:14px 0 0; line-height:1.55; }
 .site-foot {
   margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 13px; line-height: 1.45;
