@@ -1,0 +1,526 @@
+{
+  "tiers": [
+    {
+      "id": "T1",
+      "name": "Software verification",
+      "checks": [
+        [
+          "1a",
+          "Automated tests exist",
+          1
+        ],
+        [
+          "1b",
+          "Tests were executed and pass",
+          1
+        ],
+        [
+          "1c",
+          "Continuous integration runs the tests",
+          0
+        ],
+        [
+          "1d",
+          "End-to-end or integration tests cover the full workflow",
+          0
+        ]
+      ]
+    },
+    {
+      "id": "T2",
+      "name": "Synthetic and internal validity",
+      "checks": [
+        [
+          "2a",
+          "Outputs checked against known synthetic ground truth or theoretical expectations",
+          1
+        ],
+        [
+          "2b",
+          "Internal consistency checks (e.g. conservation laws, bookkeeping)",
+          0
+        ],
+        [
+          "2c",
+          "Scenario outputs move in the clinically expected direction",
+          0
+        ],
+        [
+          "2d",
+          "Compared with a simple baseline on synthetic data",
+          0
+        ],
+        [
+          "2e",
+          "Sensitivity or ablation analysis",
+          0
+        ]
+      ]
+    },
+    {
+      "id": "T3",
+      "name": "Calibration and uncertainty",
+      "checks": [
+        [
+          "3a",
+          "The twin outputs uncertainty (intervals, probabilities)",
+          1
+        ],
+        [
+          "3b",
+          "Uncertainty is assessed quantitatively (coverage, PIT, reliability)",
+          1
+        ],
+        [
+          "3c",
+          "Updating with new data is shown to improve the forecast",
+          0
+        ],
+        [
+          "3d",
+          "Behaviour on unusual or out-of-range inputs is characterised",
+          0
+        ]
+      ]
+    },
+    {
+      "id": "T4",
+      "name": "Real-data validation",
+      "checks": [
+        [
+          "4a",
+          "Evaluated on real patient or operational data",
+          1
+        ],
+        [
+          "4b",
+          "Test data come from people or sites not used in development",
+          1
+        ],
+        [
+          "4c",
+          "Compared with a simple baseline (e.g. persistence, chance)",
+          1
+        ],
+        [
+          "4d",
+          "A clinically interpretable metric is reported",
+          0
+        ],
+        [
+          "4e",
+          "External dataset or site",
+          0
+        ]
+      ]
+    },
+    {
+      "id": "T5",
+      "name": "Operational or clinical impact",
+      "checks": [
+        [
+          "5a",
+          "An outcome metric is defined (e.g. door-to-balloon time)",
+          1
+        ],
+        [
+          "5b",
+          "Compared with current practice",
+          1
+        ],
+        [
+          "5c",
+          "Variability reported (repeated runs, confidence intervals)",
+          0
+        ],
+        [
+          "5d",
+          "Measured in a real setting rather than in simulation",
+          0
+        ]
+      ]
+    }
+  ],
+  "trust": [
+    {
+      "id": "V",
+      "name": "Validity",
+      "q": "Do its claims match what it is?",
+      "checks": [
+        [
+          "V1",
+          "Intended use and scope are stated"
+        ],
+        [
+          "V2",
+          "Model assumptions and simplifications are documented"
+        ],
+        [
+          "V3",
+          "The population or setting the data represent is described"
+        ],
+        [
+          "V4",
+          "Limitations are disclosed"
+        ]
+      ]
+    },
+    {
+      "id": "R",
+      "name": "Reliability",
+      "q": "Can others reproduce it?",
+      "checks": [
+        [
+          "R1",
+          "Code is publicly available"
+        ],
+        [
+          "R2",
+          "The analysed version is fixed (commit hash or DOI)"
+        ],
+        [
+          "R3",
+          "Data provenance is documented (source, licence, checksum)"
+        ],
+        [
+          "R4",
+          "Results can be regenerated (fixed seeds, scripted benchmark, container)"
+        ]
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Ethics and governance",
+      "q": "Is it responsible?",
+      "checks": [
+        [
+          "E1",
+          "Data are lawfully sourced (licence, consent or de-identification)"
+        ],
+        [
+          "E2",
+          "Synthetic, observed and predicted outputs are clearly labelled"
+        ],
+        [
+          "E3",
+          "Human oversight is required, with no autonomous diagnosis or treatment advice"
+        ],
+        [
+          "E4",
+          "Privacy and security measures match the data used"
+        ],
+        [
+          "E5",
+          "Fairness or subgroup effects are considered"
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "C1 Personalized Diabetes Monitoring Twin",
+      "pe": "Person with or without diabetes",
+      "ve": "Rule-based glucose simulator; RF and gradient-boosting forecasters",
+      "dd": "CGM, activity, meals, labs; simulated trajectories; forecasts",
+      "ss": "CGM exploration, what-if scenarios, glucose forecasting",
+      "level": "Patient",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Offline",
+      "src": "real",
+      "std": true,
+      "checks": [
+        "1a",
+        "1b",
+        "1c",
+        "1d",
+        "2c",
+        "4a",
+        "4b",
+        "4c",
+        "4d",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R1",
+        "R3",
+        "R4",
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ]
+    },
+    {
+      "name": "C2 OncoTwin",
+      "pe": "Lung tumour of an individual patient",
+      "ve": "Gompertz growth model; parameter estimator; probabilistic forecaster",
+      "dd": "CT scans, tumour masks, radiomic and clinical features",
+      "ss": "Probabilistic forecasts, recalibration, treatment comparison",
+      "level": "Patient",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Per event",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "1a",
+        "1b",
+        "1c",
+        "2a",
+        "2c",
+        "2e",
+        "3a",
+        "3b",
+        "3c",
+        "4a",
+        "4b",
+        "4c",
+        "4d",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R1",
+        "R3",
+        "E1",
+        "E3"
+      ]
+    },
+    {
+      "name": "C3 Virtual Cardiac Patient Digital Twin",
+      "pe": "Intraoperative cardiac patient",
+      "ve": "Aliev\u2013Panfilov single-cell model; rhythm classifier",
+      "dd": "Beat annotations, metadata, short real ECG",
+      "ss": "What-if scenarios, rhythm classification, live 3D heart",
+      "level": "Patient",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Offline",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "1a",
+        "1b",
+        "1d",
+        "2b",
+        "2c",
+        "3a",
+        "4a",
+        "4b",
+        "4d",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R1",
+        "R3",
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "name": "C4 Hospital Digital Twin",
+      "pe": "Simulated hospital: four departments, 66 beds",
+      "ve": "Discrete-event simulation; forecaster; anomaly detector; LP optimiser",
+      "dd": "Synthetic history; live simulation snapshots",
+      "ss": "Occupancy monitoring, forecasts, surge alerts, staffing advice",
+      "level": "System",
+      "dir": "in",
+      "auto": "auto",
+      "freq": "Near real time",
+      "src": "sim",
+      "std": false,
+      "checks": [
+        "1a",
+        "1b",
+        "1c",
+        "2a",
+        "2b",
+        "2c",
+        "3a",
+        "V2",
+        "V3",
+        "V4",
+        "R1",
+        "R3",
+        "R4",
+        "E1",
+        "E4"
+      ]
+    },
+    {
+      "name": "C5 Emergency Response Twin",
+      "pe": "Simulated STEMI patient and three simulated hospitals",
+      "ve": "Physiological state engine; hybrid CNN\u2013rule classifier; capacity simulator",
+      "dd": "Synthetic ECG, vitals, occupancy, allocations",
+      "ss": "Rhythm classification, risk forecast, pre-allocation or diversion",
+      "level": "Coupled",
+      "dir": "both",
+      "auto": "auto",
+      "freq": "Near real time",
+      "src": "sim",
+      "std": false,
+      "checks": [
+        "1a",
+        "1b",
+        "1d",
+        "2a",
+        "2c",
+        "3a",
+        "5a",
+        "5b",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R1",
+        "R3",
+        "R4",
+        "E1",
+        "E3",
+        "E4"
+      ]
+    },
+    {
+      "group": "pub",
+      "name": "P1 ReplayBG (Cappon et al., 2023)",
+      "pe": "Person with type 1 diabetes",
+      "ve": "Personalized glucose\u2013insulin model identified by Bayesian MCMC",
+      "dd": "CGM, insulin, carbohydrate data; simulated glucose under alternative therapies",
+      "ss": "Retrospective replay of alternative insulin and meal therapies",
+      "level": "Patient",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Offline",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "2a",
+        "2c",
+        "2d",
+        "3a",
+        "3d",
+        "4a",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R1",
+        "R3",
+        "E1",
+        "E2",
+        "E3"
+      ]
+    },
+    {
+      "group": "pub",
+      "name": "P2 MRI breast cancer twins (Wu et al., 2025)",
+      "pe": "Triple-negative breast cancer patient",
+      "ve": "Biology-based tumour model calibrated to longitudinal MRI",
+      "dd": "Multiparametric MRI, treatment schedules, pCR outcomes",
+      "ss": "pCR prediction and patient-specific schedule optimization",
+      "level": "Patient",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Per event",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "2c",
+        "4a",
+        "4d",
+        "5a",
+        "5b",
+        "5c",
+        "V1",
+        "V3",
+        "R3",
+        "E1"
+      ]
+    },
+    {
+      "group": "pub",
+      "name": "P3 Atrial fibrillation twins (Jin et al., 2024)",
+      "pe": "Left atrium of patients undergoing AF ablation",
+      "ve": "3D atrial electrophysiology model (Courtemanche\u2013Ramirez\u2013Nattel)",
+      "dd": "CT, electroanatomical maps; 600 simulated AF episodes",
+      "ss": "Virtual ablation scenarios and rhythm outcomes",
+      "level": "Patient",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Offline",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "2c",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R3",
+        "E1",
+        "E2",
+        "E4"
+      ]
+    },
+    {
+      "group": "pub",
+      "name": "P4 AI twin for ED patient flow (Balthasar et al., 2026)",
+      "pe": "Emergency department operations",
+      "ve": "State-update twin with LSTM arrival forecasting",
+      "dd": "Three public datasets: footfall, triage, waiting times",
+      "ss": "Arrival forecasting, congestion profiles, scheduling scenarios",
+      "level": "System",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Offline",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "2b",
+        "4a",
+        "4b",
+        "4c",
+        "5a",
+        "V1",
+        "V2",
+        "V4",
+        "E1",
+        "E3",
+        "E4"
+      ]
+    },
+    {
+      "group": "pub",
+      "name": "P5 Ambulance and ED twin (Tan et al., 2026)",
+      "pe": "Regional hospital ED and ambulance arrivals",
+      "ve": "Discrete-event simulation of ED and ambulance handover",
+      "dd": "19,570 ambulance and 66,878 ED records (linked, de-identified)",
+      "ss": "Treatment-space capacity scenarios, patient off-stretcher time",
+      "level": "System",
+      "dir": "in",
+      "auto": "manual",
+      "freq": "Offline",
+      "src": "real",
+      "std": false,
+      "checks": [
+        "2c",
+        "4a",
+        "4d",
+        "5a",
+        "5b",
+        "5c",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "R3",
+        "E1",
+        "E2",
+        "E4"
+      ]
+    }
+  ]
+}
