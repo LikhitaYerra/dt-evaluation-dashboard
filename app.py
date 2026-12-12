@@ -599,11 +599,6 @@ def render_sidebar():
     if st.sidebar.button("Clear assessment", use_container_width=True):
         queue_assessment(Assessment())
         st.rerun()
-    st.sidebar.markdown(
-        '<p style="font-size:12px;color:#5b6878;margin-top:14px;line-height:1.4">'
-        "Layout mirrors the HTML assessment framework (§§4.1–4.2).</p>",
-        unsafe_allow_html=True,
-    )
 
 
 def section_title(title: str, hint: str):
