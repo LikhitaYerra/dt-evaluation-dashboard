@@ -15,6 +15,11 @@ import streamlit.components.v1 as components
 from framework import (
     AUTO_OPTIONS,
     DIR_OPTIONS,
+    EVIDENCE_NONE,
+    EVIDENCE_OPTIONS,
+    EVIDENCE_REPORTED,
+    EVIDENCE_SHORT,
+    EVIDENCE_VERIFIED,
     FREQ_OPTIONS,
     SRC_OPTIONS,
     STATUS_LABEL,
@@ -23,6 +28,7 @@ from framework import (
     evaluate,
     load_data,
     maturity,
+    normalize_evidence,
     profile_text,
     tier_status,
     trust_score,
@@ -433,6 +439,8 @@ def init_state():
         st.session_state.guidance = None
     if "checks" not in st.session_state:
         st.session_state.checks = set()
+    if "evidence" not in st.session_state:
+        st.session_state.evidence = {}
 
 
 def queue_assessment(a: Assessment):
@@ -443,8 +451,25 @@ def queue_assessment(a: Assessment):
 
 def apply_assessment(a: Assessment):
     """Write assessment into session + widget keys. Call only before widgets render."""
+    evidence = normalize_evidence(getattr(a, "evidence", {}), getattr(a, "checks", set()))
+    a = Assessment(
+        name=a.name,
+        physical_entity=a.physical_entity,
+        virtual_entity=a.virtual_entity,
+        twin_data=a.twin_data,
+        services=a.services,
+        level=a.level,
+        direction=a.direction,
+        automation=a.automation,
+        frequency=a.frequency,
+        entity_source=a.entity_source,
+        standards=a.standards,
+        evidence=evidence,
+        checks=set(evidence),
+    )
     st.session_state.assessment = a
     st.session_state.checks = set(a.checks)
+    st.session_state.evidence = dict(a.evidence)
     st.session_state.guidance = None
     st.session_state["f_name"] = a.name
     st.session_state["f_pe"] = a.physical_entity
@@ -460,10 +485,10 @@ def apply_assessment(a: Assessment):
     data = get_framework_data()
     for tier in data["tiers"]:
         for c in tier["checks"]:
-            st.session_state[f"chk_{c[0]}"] = c[0] in a.checks
+            st.session_state[f"ev_{c[0]}"] = a.evidence.get(c[0], EVIDENCE_NONE)
     for group in data["trust"]:
         for c in group["checks"]:
-            st.session_state[f"chk_{c[0]}"] = c[0] in a.checks
+            st.session_state[f"ev_{c[0]}"] = a.evidence.get(c[0], EVIDENCE_NONE)
 
 
 def flush_pending_assessment():
@@ -479,17 +504,24 @@ def queue_view(view: str):
     st.session_state["_pending_view"] = view
 
 
-def read_assessment_from_widgets() -> Assessment:
+def _read_evidence_from_widgets() -> dict[str, str]:
     data = get_framework_data()
-    checks = set()
+    evidence: dict[str, str] = {}
     for tier in data["tiers"]:
         for c in tier["checks"]:
-            if st.session_state.get(f"chk_{c[0]}", False):
-                checks.add(c[0])
+            src = st.session_state.get(f"ev_{c[0]}", EVIDENCE_NONE)
+            if src in (EVIDENCE_REPORTED, EVIDENCE_VERIFIED):
+                evidence[c[0]] = src
     for group in data["trust"]:
         for c in group["checks"]:
-            if st.session_state.get(f"chk_{c[0]}", False):
-                checks.add(c[0])
+            src = st.session_state.get(f"ev_{c[0]}", EVIDENCE_NONE)
+            if src in (EVIDENCE_REPORTED, EVIDENCE_VERIFIED):
+                evidence[c[0]] = src
+    return evidence
+
+
+def read_assessment_from_widgets() -> Assessment:
+    evidence = _read_evidence_from_widgets()
     return Assessment(
         name=st.session_state.get("f_name", ""),
         physical_entity=st.session_state.get("f_pe", ""),
@@ -502,7 +534,8 @@ def read_assessment_from_widgets() -> Assessment:
         frequency=st.session_state.get("c_freq", "Offline"),
         entity_source=st.session_state.get("c_src", "real"),
         standards=bool(st.session_state.get("c_std", False)),
-        checks=checks,
+        evidence=evidence,
+        checks=set(evidence),
     )
 
 
@@ -639,11 +672,22 @@ def render_connection():
     st.checkbox("Uses an interoperability standard (e.g. FHIR)", key="c_std")
 
 
+def _evidence_select(cid: str, label: str, core: bool = False):
+    core_mark = " · core" if core else ""
+    st.selectbox(
+        f"{cid} — {label}{core_mark}",
+        options=[EVIDENCE_NONE, EVIDENCE_REPORTED, EVIDENCE_VERIFIED],
+        format_func=lambda v: EVIDENCE_SHORT[v],
+        key=f"ev_{cid}",
+    )
+
+
 def render_tiers(data: dict, result: dict):
     section_title(
         "How well has it been tested?",
-        "Tick each check the twin satisfies. A tier is met when all core checks are "
-        "ticked, partly met when at least one check is ticked.",
+        "For each check, choose whether evidence is absent, reported by the developers, "
+        "or independently verified. A tier is met when all core checks are at least reported; "
+        "partly met when at least one check is reported or verified.",
     )
     status_by_id = {t["id"]: t["status"] for t in result["tiers"]}
     for tier in data["tiers"]:
@@ -656,14 +700,13 @@ def render_tiers(data: dict, result: dict):
             unsafe_allow_html=True,
         )
         for cid, label, core in tier["checks"]:
-            core_mark = "  · core" if core else ""
-            st.checkbox(f"{cid} — {label}{core_mark}", key=f"chk_{cid}")
+            _evidence_select(cid, label, bool(core))
 
 
 def render_trust(data: dict, result: dict):
     section_title(
         "Can it be trusted and used responsibly?",
-        "Tick each check the twin satisfies. These groups are not a ladder: "
+        "Same evidence scale as above (— / Reported / Verified). These groups are not a ladder: "
         "each is reported as the number of checks satisfied.",
     )
     score_by = {g["id"]: g for g in result["trust"]}
@@ -679,7 +722,7 @@ def render_trust(data: dict, result: dict):
             unsafe_allow_html=True,
         )
         for cid, label in group["checks"]:
-            st.checkbox(f"{cid}  {label}", key=f"chk_{cid}")
+            _evidence_select(cid, label, False)
 
 
 def profile_panel_html(result: dict) -> str:
@@ -736,7 +779,7 @@ def profile_panel_html(result: dict) -> str:
         </svg>
         <div class="ring-caption">
           <strong>{done} of {total} checks</strong>
-          Evidence checks satisfied across T1–T5
+          Evidence across T1–T5 · {result.get('n_reported', 0)} reported · {result.get('n_verified', 0)} verified
         </div>
       </div>
       <div class="track-label">Integration maturity</div>
@@ -1015,12 +1058,17 @@ def main():
     }
     for k, v in defaults.items():
         st.session_state.setdefault(k, v)
+    evidence0 = normalize_evidence(
+        getattr(st.session_state, "evidence", None) or st.session_state.get("evidence", {}),
+        st.session_state.checks,
+    )
+    st.session_state.evidence = evidence0
     for tier in data["tiers"]:
         for c in tier["checks"]:
-            st.session_state.setdefault(f"chk_{c[0]}", c[0] in st.session_state.checks)
+            st.session_state.setdefault(f"ev_{c[0]}", evidence0.get(c[0], EVIDENCE_NONE))
     for group in data["trust"]:
         for c in group["checks"]:
-            st.session_state.setdefault(f"chk_{c[0]}", c[0] in st.session_state.checks)
+            st.session_state.setdefault(f"ev_{c[0]}", evidence0.get(c[0], EVIDENCE_NONE))
 
     render_sidebar()
     render_header()
@@ -1051,6 +1099,7 @@ def main():
                 assessment = read_assessment_from_widgets()
                 st.session_state.assessment = assessment
                 st.session_state.checks = set(assessment.checks)
+                st.session_state.evidence = dict(assessment.evidence)
                 result = evaluate(assessment, data)
                 render_profile_panel(result)
                 st.download_button(

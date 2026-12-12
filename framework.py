@@ -33,9 +33,37 @@ SRC_OPTIONS = {
 }
 STATUS_LABEL = {"met": "Met", "part": "Partly met", "not": "Not met"}
 
+# Per §4.2: tick what evidence supports, and record whether it was reported
+# by the developers or verified independently.
+EVIDENCE_NONE = "none"
+EVIDENCE_REPORTED = "reported"
+EVIDENCE_VERIFIED = "verified"
+EVIDENCE_OPTIONS = {
+    EVIDENCE_NONE: "Not met",
+    EVIDENCE_REPORTED: "Reported by developers",
+    EVIDENCE_VERIFIED: "Independently verified",
+}
+EVIDENCE_SHORT = {
+    EVIDENCE_NONE: "—",
+    EVIDENCE_REPORTED: "Reported",
+    EVIDENCE_VERIFIED: "Verified",
+}
+
 
 def load_data() -> dict[str, Any]:
     return json.loads(DATA_PATH.read_text())
+
+
+def normalize_evidence(evidence: dict[str, str] | None = None, checks: set[str] | None = None) -> dict[str, str]:
+    """Keep only reported/verified entries."""
+    out: dict[str, str] = {}
+    for cid, src in (evidence or {}).items():
+        if src in (EVIDENCE_REPORTED, EVIDENCE_VERIFIED):
+            out[cid] = src
+    # Back-compat: plain check sets count as developer-reported evidence.
+    for cid in checks or set():
+        out.setdefault(cid, EVIDENCE_REPORTED)
+    return out
 
 
 @dataclass
@@ -51,7 +79,13 @@ class Assessment:
     frequency: str = "Offline"
     entity_source: str = "real"
     standards: bool = False
+    evidence: dict[str, str] = field(default_factory=dict)
+    # Deprecated alias kept for callers; always derived from evidence.
     checks: set[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        self.evidence = normalize_evidence(self.evidence, self.checks)
+        self.checks = set(self.evidence)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -67,6 +101,7 @@ class Assessment:
             "entity_source": self.entity_source,
             "standards": self.standards,
             "checks": sorted(self.checks),
+            "evidence": {cid: self.evidence[cid] for cid in sorted(self.evidence)},
         }
 
 
@@ -97,7 +132,10 @@ def trust_score(group: dict[str, Any], checks: set[str]) -> int:
 
 def evaluate(assessment: Assessment, data: dict[str, Any] | None = None) -> dict[str, Any]:
     data = data or load_data()
-    checks = set(assessment.checks)
+    evidence = normalize_evidence(assessment.evidence, assessment.checks)
+    checks = set(evidence)
+    n_reported = sum(1 for src in evidence.values() if src == EVIDENCE_REPORTED)
+    n_verified = sum(1 for src in evidence.values() if src == EVIDENCE_VERIFIED)
 
     tiers_out = []
     evidence_done = 0
@@ -114,6 +152,8 @@ def evaluate(assessment: Assessment, data: dict[str, Any] | None = None) -> dict
                 "label": c[1],
                 "core": bool(c[2]),
                 "satisfied": c[0] in checks,
+                "evidence": evidence.get(c[0], EVIDENCE_NONE),
+                "evidence_label": EVIDENCE_OPTIONS[evidence.get(c[0], EVIDENCE_NONE)],
             }
             for c in tier["checks"]
         ]
@@ -131,6 +171,8 @@ def evaluate(assessment: Assessment, data: dict[str, Any] | None = None) -> dict
                 "checks": check_details,
                 "n_satisfied": len(satisfied),
                 "n_total": len(tier["checks"]),
+                "n_reported": sum(1 for c in check_details if c["evidence"] == EVIDENCE_REPORTED),
+                "n_verified": sum(1 for c in check_details if c["evidence"] == EVIDENCE_VERIFIED),
             }
         )
 
@@ -143,6 +185,8 @@ def evaluate(assessment: Assessment, data: dict[str, Any] | None = None) -> dict
                 "id": c[0],
                 "label": c[1],
                 "satisfied": c[0] in checks,
+                "evidence": evidence.get(c[0], EVIDENCE_NONE),
+                "evidence_label": EVIDENCE_OPTIONS[evidence.get(c[0], EVIDENCE_NONE)],
             }
             for c in group["checks"]
         ]
@@ -158,6 +202,8 @@ def evaluate(assessment: Assessment, data: dict[str, Any] | None = None) -> dict
                 "satisfied": satisfied,
                 "missing": missing,
                 "checks": check_details,
+                "n_reported": sum(1 for c in check_details if c["evidence"] == EVIDENCE_REPORTED),
+                "n_verified": sum(1 for c in check_details if c["evidence"] == EVIDENCE_VERIFIED),
             }
         )
 
@@ -180,6 +226,8 @@ def evaluate(assessment: Assessment, data: dict[str, Any] | None = None) -> dict
         "trust": trust_out,
         "evidence_done": evidence_done,
         "evidence_total": evidence_total,
+        "n_reported": n_reported,
+        "n_verified": n_verified,
         "strongest_met_tier": strongest_tier,
         "main_gap_tier": main_gap,
         "direction_label": DIR_OPTIONS.get(assessment.direction, assessment.direction),
@@ -202,19 +250,40 @@ def profile_text(result: dict[str, Any]) -> str:
         + (", standards-based" if a["standards"] else ""),
         "",
     ]
+    lines.append(
+        f"Evidence source: {result.get('n_reported', 0)} reported, "
+        f"{result.get('n_verified', 0)} independently verified"
+    )
+    lines.append("")
     for t in result["tiers"]:
-        met = ", ".join(t["satisfied"])
-        suffix = f" ({met})" if met else ""
+        bits = []
+        for c in t["checks"]:
+            if not c["satisfied"]:
+                continue
+            mark = "V" if c["evidence"] == EVIDENCE_VERIFIED else "R"
+            bits.append(f"{c['id']}:{mark}")
+        suffix = f" ({', '.join(bits)})" if bits else ""
         lines.append(f"{t['id']} {t['name']}: {t['status_label']}{suffix}")
     lines.append("")
     for g in result["trust"]:
-        got = ", ".join(g["satisfied"])
-        suffix = f" ({got})" if got else ""
+        bits = []
+        for c in g["checks"]:
+            if not c["satisfied"]:
+                continue
+            mark = "V" if c["evidence"] == EVIDENCE_VERIFIED else "R"
+            bits.append(f"{c['id']}:{mark}")
+        suffix = f" ({', '.join(bits)})" if bits else ""
         lines.append(f"{g['name']}: {g['score']}/{g['total']}{suffix}")
+    lines.append("")
+    lines.append("R = reported by developers; V = independently verified")
     return "\n".join(lines)
 
 
 def case_to_assessment(case: dict[str, Any]) -> Assessment:
+    # Cases were coded from reports/papers → default evidence source is "reported".
+    raw_evidence = case.get("evidence") or {}
+    check_ids = set(case.get("checks", []))
+    evidence = normalize_evidence(raw_evidence, check_ids)
     return Assessment(
         name=case["name"],
         physical_entity=case.get("pe", ""),
@@ -227,7 +296,8 @@ def case_to_assessment(case: dict[str, Any]) -> Assessment:
         frequency=case.get("freq", "Offline"),
         entity_source=case.get("src", "real"),
         standards=bool(case.get("std", False)),
-        checks=set(case.get("checks", [])),
+        evidence=evidence,
+        checks=set(evidence),
     )
 
 
@@ -291,6 +361,27 @@ def unmet_improvement_candidates(result: dict[str, Any]) -> list[dict[str, Any]]
                     "group": g["id"],
                     "group_name": g["name"],
                     "core": False,
+                    "impact": impact,
+                    "effort": effort,
+                    "unlocks_tier": False,
+                    "priority": impact / max(effort, 1),
+                }
+            )
+
+    # Optional upgrades: independently verify checks that are only developer-reported.
+    for block in list(result["tiers"]) + list(result["trust"]):
+        for c in block["checks"]:
+            if c.get("evidence") != EVIDENCE_REPORTED:
+                continue
+            impact = 2 + (2 if c.get("core") else 0)
+            effort = max(effort_hint.get(c["id"], 3), 3)
+            candidates.append(
+                {
+                    "check_id": c["id"],
+                    "label": f"Independently verify: {c['label']}",
+                    "group": block["id"],
+                    "group_name": block["name"],
+                    "core": bool(c.get("core", False)),
                     "impact": impact,
                     "effort": effort,
                     "unlocks_tier": False,

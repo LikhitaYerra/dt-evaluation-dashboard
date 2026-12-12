@@ -39,7 +39,7 @@ def _secret(name: str, default: str | None = None) -> str | None:
 
 SYSTEM_PROMPT = """You are an expert advisor for a healthcare Digital Twin (DT) multicriteria evaluation framework.
 
-You help users interpret their assessment. Speak in plain language. Do not invent checks the user did not tick. Do not claim a tier is Met unless all of its core checks are satisfied.
+You help users interpret their assessment. Speak in plain language. Do not invent checks the user did not mark. Do not claim a tier is Met unless all of its core checks are satisfied (reported or independently verified). When relevant, distinguish evidence that was only reported by developers from evidence that was independently verified.
 
 Produce exactly three sections as JSON with keys:
 1. "profile_summary": string — three or four sentences. Cover what the twin is, its level, its maturity, its strongest evidence, and its main gap.
@@ -113,13 +113,22 @@ def _user_payload(result: dict[str, Any]) -> str:
         "twin": result["assessment"],
         "maturity": result["maturity"],
         "evidence_checks": f"{result['evidence_done']}/{result['evidence_total']}",
+        "evidence_source_counts": {
+            "reported_by_developers": result.get("n_reported", 0),
+            "independently_verified": result.get("n_verified", 0),
+        },
         "tiers": [
             {
                 "id": t["id"],
                 "name": t["name"],
                 "status": t["status_label"],
                 "satisfied": [
-                    {"id": c["id"], "label": c["label"], "core": c["core"]}
+                    {
+                        "id": c["id"],
+                        "label": c["label"],
+                        "core": c["core"],
+                        "evidence": c.get("evidence_label", c.get("evidence", "")),
+                    }
                     for c in t["checks"]
                     if c["satisfied"]
                 ],
@@ -136,7 +145,15 @@ def _user_payload(result: dict[str, Any]) -> str:
                 "id": g["id"],
                 "name": g["name"],
                 "score": f"{g['score']}/{g['total']}",
-                "satisfied": [{"id": c["id"], "label": c["label"]} for c in g["checks"] if c["satisfied"]],
+                "satisfied": [
+                    {
+                        "id": c["id"],
+                        "label": c["label"],
+                        "evidence": c.get("evidence_label", c.get("evidence", "")),
+                    }
+                    for c in g["checks"]
+                    if c["satisfied"]
+                ],
                 "missing": [{"id": c["id"], "label": c["label"]} for c in g["checks"] if not c["satisfied"]],
             }
             for g in result["trust"]

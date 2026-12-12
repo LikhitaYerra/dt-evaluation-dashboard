@@ -6,6 +6,8 @@ Streamlit dashboard for the healthcare digital twin multicriteria evaluation fra
 2. **Score explanations** — why each T1–T5 / V/R/E result is met, partly met, or not  
 3. **Prioritized next steps** — 3–5 improvements with check IDs  
 
+Each evidence check can be marked **Not met**, **Reported by developers**, or **Independently verified** (paper §4.2).
+
 ## Local run
 
 ```bash

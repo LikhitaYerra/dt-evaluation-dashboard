@@ -5,4 +5,3 @@ __pycache__/
 .env
 .streamlit/secrets.toml
 .DS_Store
-.pytest_cache/
